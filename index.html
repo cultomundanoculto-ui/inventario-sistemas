@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#07090C">
+<title>Inventario Sistemas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ ACCESO ============ -->
+  <section id="v-login" class="view">
+    <div class="login-wrap">
+      <div class="brand">
+        <div class="brand-mark"><span></span><span></span><span></span></div>
+        <div>
+          <div class="brand-t">INVENTARIO<b>//</b>SISTEMAS</div>
+          <div class="brand-s mono">Registro de Stock · Cámaras y Patio</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="dot o"></span>ACCESO DE OPERADOR</div>
+        <label class="fld"><span>Nombre</span>
+          <input id="l-nombre" autocomplete="name" placeholder="Nombre y apellido">
+        </label>
+        <label class="fld"><span>RUT</span>
+          <input id="l-rut" inputmode="text" autocomplete="off" placeholder="12.345.678-9" maxlength="12">
+        </label>
+        <div id="l-msg" class="msg"></div>
+        <button id="l-go" class="btn primary block">INGRESAR</button>
+        <div class="tabla-info mono" id="l-tabla"></div>
+      </div>
+
+      <button id="l-admin" class="btn ghost small">⚙ Administración</button>
+      <div class="ver mono">v1.0 · datos guardados en el equipo</div>
+    </div>
+  </section>
+
+  <!-- ============ PRINCIPAL ============ -->
+  <section id="v-main" class="view hidden">
+    <header class="top">
+      <div class="top-l">
+        <div class="brand-mini"><span></span><span></span><span></span></div>
+        <div>
+          <div class="top-t">INVENTARIO</div>
+          <div class="top-s mono" id="h-user"></div>
+        </div>
+      </div>
+      <button id="h-out" class="icon-btn" title="Salir">⏻</button>
+    </header>
+
+    <nav class="tabs">
+      <button data-tab="t-reg" class="on">Registro</button>
+      <button data-tab="t-res">Resumen</button>
+      <button data-tab="t-hist">Historial</button>
+    </nav>
+
+    <!-- Registro -->
+    <div id="t-reg" class="tab">
+      <div class="statbar">
+        <div class="stat"><span class="mono" id="s-filas">0</span><small>filas</small></div>
+        <div class="stat"><span class="mono" id="s-cant">0</span><small>cantidad</small></div>
+        <div class="stat o"><span class="mono" id="s-kg">0</span><small>kilos</small></div>
+      </div>
+
+      <div class="card" id="form-card">
+        <div class="card-h"><span class="dot b"></span><span id="f-title">NUEVA FILA</span>
+          <button id="f-cancel" class="btn ghost tiny hidden">Cancelar edición</button></div>
+        <div class="grid2">
+          <label class="fld"><span>Ubicación</span><input id="f-ubicacion" list="dl-ubicacion" placeholder="CÁMARA 4"></label>
+          <label class="fld"><span>Especie</span><input id="f-especie" list="dl-especie" placeholder="MANDARINA"></label>
+          <label class="fld"><span>Variedad</span><input id="f-variedad" list="dl-variedad" placeholder="TANGO"></label>
+          <label class="fld"><span>Destino</span><input id="f-destino" list="dl-destino" placeholder="COMERCIAL"></label>
+          <label class="fld full"><span>Envase</span><input id="f-envase" list="dl-envase" placeholder="BINS / CAJA CARTÓN 15 KG"></label>
+          <label class="fld"><span>Cantidad <em>(admite 58+40+80)</em></span><input id="f-cantidad" inputmode="decimal" placeholder="0"></label>
+          <label class="fld"><span>Peso prom. envase (kg)</span><input id="f-peso" inputmode="decimal" placeholder="0"></label>
+          <label class="fld full"><span>Kilos <em id="f-kg-hint">= cantidad × peso</em></span><input id="f-kilos" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <div id="f-msg" class="msg"></div>
+        <div class="row">
+          <button id="f-keep" class="btn ghost" title="Mantiene ubicación/especie/variedad/envase al agregar">📌 Fijar <b id="f-keep-v">SÍ</b></button>
+          <button id="f-add" class="btn primary grow">＋ AGREGAR FILA</button>
+        </div>
+      </div>
+
+      <div class="list-h">
+        <span>FILAS REGISTRADAS</span>
+        <input id="q" class="search" placeholder="Buscar…">
+      </div>
+      <div id="rows" class="rows"></div>
+
+      <div class="foot-space"></div>
+      <div class="dock">
+        <button id="b-finish" class="btn orange block">✔ TERMINAR Y GUARDAR</button>
+      </div>
+    </div>
+
+    <!-- Resumen (Tabla dinámica) -->
+    <div id="t-res" class="tab hidden">
+      <div class="card">
+        <div class="card-h"><span class="dot o"></span>RESUMEN · UBICACIÓN › ENVASE › ESPECIE</div>
+        <div id="pivot"></div>
+      </div>
+    </div>
+
+    <!-- Historial -->
+    <div id="t-hist" class="tab hidden">
+      <div class="card">
+        <div class="card-h"><span class="dot b"></span>BASE ACUMULADA EN EL EQUIPO</div>
+        <div class="statbar in">
+          <div class="stat"><span class="mono" id="hb-inv">0</span><small>inventarios</small></div>
+          <div class="stat"><span class="mono" id="hb-filas">0</span><small>filas</small></div>
+          <div class="stat o"><span class="mono" id="hb-kg">0</span><small>kilos</small></div>
+        </div>
+        <button id="hb-export" class="btn blue block">⇪ Exportar base acumulada (.xlsx)</button>
+      </div>
+      <div id="hist" class="rows"></div>
+    </div>
+  </section>
+
+  <!-- ============ ADMIN ============ -->
+  <section id="v-admin" class="view hidden">
+    <header class="top">
+      <div class="top-l"><div class="brand-mini"><span></span><span></span><span></span></div>
+        <div><div class="top-t">ADMINISTRACIÓN</div><div class="top-s mono">Tabla de habilitados</div></div></div>
+      <button id="a-back" class="icon-btn">✕</button>
+    </header>
+    <div class="pad">
+      <div class="card">
+        <div class="card-h"><span class="dot o"></span>CARGAR TABLA DE HABILITADOS</div>
+        <p class="note">Cargue el día anterior al proceso un Excel (.xlsx) o CSV con columnas <b>RUT</b> y <b>NOMBRE</b>. Opcional: columna <b>FECHA</b> (fecha de proceso por persona).</p>
+        <label class="fld"><span>Fecha de proceso</span><input id="a-fecha" type="date"></label>
+        <label class="btn blue block file">📂 Seleccionar archivo<input id="a-file" type="file" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+        <div id="a-msg" class="msg"></div>
+        <button id="a-plantilla" class="btn ghost block">⇩ Descargar plantilla de tabla</button>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="dot b"></span>TABLA VIGENTE</div>
+        <div id="a-info" class="mono note"></div>
+        <div id="a-list" class="mini-list"></div>
+        <button id="a-clear" class="btn danger block small">Eliminar tabla</button>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="dot b"></span>SEGURIDAD</div>
+        <label class="fld"><span>Nuevo PIN de administración</span><input id="a-pin" inputmode="numeric" maxlength="8" placeholder="••••"></label>
+        <button id="a-pin-save" class="btn ghost block">Guardar PIN</button>
+        <label class="chk"><input type="checkbox" id="a-strict"> Exigir que hoy sea la fecha de proceso</label>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Modal -->
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-t" id="m-t"></div>
+    <div class="modal-b" id="m-b"></div>
+    <div class="modal-a" id="m-a"></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<datalist id="dl-especie"></datalist>
+<datalist id="dl-variedad"></datalist>
+<datalist id="dl-destino"></datalist>
+<datalist id="dl-envase"></datalist>
+<datalist id="dl-ubicacion"></datalist>
+
+<script src="lib/xlsx.bundle.js"></script>
+<script src="catalogos.js"></script>
+<script src="app.js"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
+</body>
+</html>
