@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Juegos con Rosita</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #9fe1ff; font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif; }
+  button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+  :root { --ink: #5b3f63; }
+
+  /* ---------- Pantallas ---------- */
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .screen.active { display: flex; }
+
+  .sky { position: absolute; inset: 0; background: linear-gradient(#9fe1ff 0%, #d9f5ff 60%, #a8e88e 60%, #78d062 100%); }
+  .sky.plain { background: linear-gradient(#fff4c7, #ffe0ef); }
+
+  .cloud { position: absolute; width: 150px; height: 54px; background: #fff; border-radius: 40px; animation: drift 30s ease-in-out infinite alternate; }
+  .cloud::before, .cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+  .cloud::before { width: 70px; height: 70px; left: 22px; top: -34px; }
+  .cloud::after { width: 56px; height: 56px; left: 80px; top: -24px; }
+  .c1 { top: 12%; left: 6%; }
+  .c2 { top: 24%; right: 6%; width: 110px; animation-duration: 40s; }
+  @keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(40px); } }
+
+  .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+  .bit { position: absolute; left: 0; top: 0; border-radius: 4px; pointer-events: none; }
+
+  /* ---------- Botones redondos (inicio / sonido) ---------- */
+  .round-btn { position: absolute; top: 2.5vmin; z-index: 20; width: clamp(56px, 11vmin, 84px); height: clamp(56px, 11vmin, 84px); border-radius: 50%; background: #fff; box-shadow: 0 5px 0 #c9b6d6, 0 8px 12px rgba(0,0,0,.12); font-size: clamp(24px, 5vmin, 38px); display: grid; place-items: center; }
+  .round-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #c9b6d6; }
+  .home-btn { left: 2.5vmin; }
+  #mute { right: 2.5vmin; }
+
+  /* ---------- Rosita ---------- */
+  .spot { position: absolute; left: 50%; bottom: 2vh; transform: translateX(-50%); width: clamp(150px, 40vh, 340px); z-index: 3; }
+  .spot.static { position: relative; left: auto; bottom: auto; transform: none; width: clamp(140px, 34vh, 300px); }
+  .spot-inline { position: relative; width: clamp(100px, 30vmin, 200px); z-index: 3; }
+  .pig { position: relative; width: 100%; }
+  .pig-body { width: 100%; transform-origin: 50% 100%; animation: breathe 2.8s ease-in-out infinite; }
+  .pig svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 10px 8px rgba(0,0,0,.15)); }
+  .pig.jump { animation: jump .75s ease-out; }
+  .eye { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+  @keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.025, .975); } }
+  @keyframes jump {
+    0%   { transform: translateY(0) scale(1, 1); }
+    12%  { transform: translateY(0) scale(1.08, .9); }
+    40%  { transform: translateY(-40%) scale(.95, 1.05); }
+    70%  { transform: translateY(0) scale(1.06, .94); }
+    84%  { transform: translateY(-8%) scale(1, 1); }
+    100% { transform: translateY(0) scale(1, 1); }
+  }
+  @keyframes blink { 0%, 46%, 52%, 100% { transform: scaleY(1); } 49% { transform: scaleY(.1); } }
+
+  /* ---------- Inicio ---------- */
+  .title { position: relative; z-index: 3; font-size: clamp(44px, 11vmin, 92px); color: #ff4f8b; text-shadow: 0 4px 0 #fff, 0 7px 0 #ffb3cf; letter-spacing: 1px; }
+  .menu { position: relative; z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 4vmin; margin-top: 3vmin; }
+  .big { width: clamp(112px, 26vmin, 190px); aspect-ratio: 1; border-radius: 50%; background: #fff; border: 7px solid var(--c); box-shadow: 0 9px 0 var(--c), 0 14px 20px rgba(0,0,0,.15); display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform .08s, box-shadow .08s; }
+  .big:active { transform: translateY(7px); box-shadow: 0 2px 0 var(--c), 0 4px 8px rgba(0,0,0,.12); }
+  .big .ico { font-size: clamp(38px, 10vmin, 76px); line-height: 1; }
+  .big .lbl { margin-top: .8vmin; font-size: clamp(14px, 3.4vmin, 22px); font-weight: 700; color: var(--ink); }
+
+  /* ---------- Juego 1: Charcos ---------- */
+  .puddle { position: absolute; border-radius: 50%; background: radial-gradient(ellipse at 50% 45%, #b3e5fc 0 30%, #4fc3f7 52%, #8d6e63 60%, #6d4c41 100%); box-shadow: inset 0 -5px 0 rgba(0,0,0,.12); }
+
+  /* ---------- Juego 2: Globos ---------- */
+  .layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  .balloon { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%; background: radial-gradient(circle at 32% 26%, #ffffffdd 0 6%, var(--c) 18%, var(--c) 72%, rgba(0,0,0,.18) 100%); will-change: transform; }
+  .balloon::before { content: ""; position: absolute; left: 50%; bottom: -8px; width: 14px; height: 14px; margin-left: -7px; background: var(--c); transform: rotate(45deg); border-radius: 3px; }
+  .balloon::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 80px; margin-top: 6px; background: rgba(90,70,90,.45); }
+
+  /* ---------- Juego 3: Formas ---------- */
+  .formas-top { position: relative; z-index: 3; display: flex; align-items: flex-end; justify-content: center; gap: 4vmin; margin-top: 4vh; }
+  .target { width: clamp(150px, 56vmin, 320px); aspect-ratio: 1; border-radius: 48px; background: #fff; box-shadow: 0 10px 0 #efd9a4, 0 16px 24px rgba(0,0,0,.12); padding: 7vmin; display: grid; place-items: center; transition: transform .15s; }
+  .target:active { transform: scale(.97); }
+  .formas-options { position: relative; z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 4vmin; margin-top: 5vh; }
+  .opt { width: clamp(96px, 26vmin, 200px); aspect-ratio: 1; border-radius: 40px; background: #fff; box-shadow: 0 9px 0 #ead7ad, 0 14px 20px rgba(0,0,0,.12); padding: 4.5vmin; display: grid; place-items: center; transition: transform .1s; }
+  .opt:active { transform: translateY(5px); box-shadow: 0 4px 0 #ead7ad; }
+  .target svg, .opt svg { width: 100%; height: 100%; display: block; }
+  .opt.ok, .target.ok { animation: pop-ok .6s ease-out; }
+  .opt.shake { animation: shake .5s ease-in-out; }
+  @keyframes pop-ok { 0% { transform: scale(1); } 35% { transform: scale(1.14); } 100% { transform: scale(1); } }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-12px) rotate(-3deg); }
+    40% { transform: translateX(12px) rotate(3deg); }
+    60% { transform: translateX(-8px); }
+    80% { transform: translateX(6px); }
+  }
+</style>
+</head>
+<body>
+
+  <!-- INICIO -->
+  <section id="home" class="screen active">
+    <div class="sky"></div>
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <button id="mute" class="round-btn" aria-label="Sonido">🔊</button>
+    <h1 class="title">Rosita</h1>
+    <div class="spot static"><div class="pig" id="home-pig" data-pig></div></div>
+    <nav class="menu">
+      <button class="big" data-go="charcos" style="--c:#4fc3f7"><span class="ico">💦</span><span class="lbl">Charcos</span></button>
+      <button class="big" data-go="globos" style="--c:#ff7a8a"><span class="ico">🎈</span><span class="lbl">Globos</span></button>
+      <button class="big" data-go="formas" style="--c:#ffc83d"><span class="ico">⭐</span><span class="lbl">Formas</span></button>
+    </nav>
+  </section>
+
+  <!-- JUEGO 1: CHARCOS -->
+  <section id="charcos" class="screen">
+    <div class="sky"></div>
+    <div class="fx"></div>
+    <div class="spot"><div class="pig" data-pig></div></div>
+    <button class="round-btn home-btn" data-home aria-label="Inicio">🏠</button>
+  </section>
+
+  <!-- JUEGO 2: GLOBOS -->
+  <section id="globos" class="screen">
+    <div class="sky"></div>
+    <div class="layer" id="balloons"></div>
+    <div class="fx"></div>
+    <div class="spot"><div class="pig" data-pig></div></div>
+    <button class="round-btn home-btn" data-home aria-label="Inicio">🏠</button>
+  </section>
+
+  <!-- JUEGO 3: FORMAS -->
+  <section id="formas" class="screen">
+    <div class="sky plain"></div>
+    <div class="fx"></div>
+    <div class="formas-top">
+      <div class="spot-inline"><div class="pig" data-pig></div></div>
+      <button class="target" id="target" aria-label="Escuchar otra vez"></button>
+    </div>
+    <div class="formas-options" id="options"></div>
+    <button class="round-btn home-btn" data-home aria-label="Inicio">🏠</button>
+  </section>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const shuffle = arr => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  /* ---------- Rosita: personaje original (cerdita con vestido de lunares) ---------- */
+  const PIG = `<div class="pig-body"><svg viewBox="0 0 200 260" aria-hidden="true">
+    <circle cx="44" cy="46" r="20" fill="#FFAB91"/>
+    <circle cx="156" cy="46" r="20" fill="#FFAB91"/>
+    <rect x="68" y="196" width="22" height="44" rx="10" fill="#FFC9D6"/>
+    <rect x="110" y="196" width="22" height="44" rx="10" fill="#FFC9D6"/>
+    <ellipse cx="79" cy="240" rx="20" ry="13" fill="#66BB6A"/>
+    <ellipse cx="121" cy="240" rx="20" ry="13" fill="#66BB6A"/>
+    <path d="M56 130 Q100 112 144 130 L162 208 Q100 226 38 208 Z" fill="#FFD54F"/>
+    <g fill="#FFFFFF" opacity=".9">
+      <circle cx="72" cy="158" r="5"/><circle cx="100" cy="150" r="5"/><circle cx="128" cy="158" r="5"/>
+      <circle cx="86" cy="186" r="5"/><circle cx="114" cy="186" r="5"/>
+    </g>
+    <ellipse cx="42" cy="170" rx="11" ry="26" transform="rotate(14 42 170)" fill="#FFC9D6"/>
+    <ellipse cx="158" cy="170" rx="11" ry="26" transform="rotate(-14 158 170)" fill="#FFC9D6"/>
+    <circle cx="100" cy="84" r="58" fill="#FFC9D6"/>
+    <g transform="translate(140 34)">
+      <circle cx="0" cy="-8" r="6.5" fill="#FF80AB"/>
+      <circle cx="7.6" cy="-2.5" r="6.5" fill="#FF80AB"/>
+      <circle cx="4.7" cy="6.5" r="6.5" fill="#FF80AB"/>
+      <circle cx="-4.7" cy="6.5" r="6.5" fill="#FF80AB"/>
+      <circle cx="-7.6" cy="-2.5" r="6.5" fill="#FF80AB"/>
+      <circle r="4" fill="#FFEB3B"/>
+    </g>
+    <ellipse cx="100" cy="106" rx="27" ry="19" fill="#FF9EB0"/>
+    <ellipse cx="90" cy="106" rx="5" ry="6.5" fill="#C2185B"/>
+    <ellipse cx="110" cy="106" rx="5" ry="6.5" fill="#C2185B"/>
+    <circle cx="66" cy="104" r="9" fill="#FF80AB" opacity=".7"/>
+    <circle cx="134" cy="104" r="9" fill="#FF80AB" opacity=".7"/>
+    <g class="eye"><circle cx="78" cy="74" r="7.5" fill="#263238"/><circle cx="81" cy="71" r="2.6" fill="#fff"/></g>
+    <g class="eye"><circle cx="122" cy="74" r="7.5" fill="#263238"/><circle cx="125" cy="71" r="2.6" fill="#fff"/></g>
+    <path d="M88 126 Q100 135 112 126" fill="none" stroke="#880E4F" stroke-width="3.5" stroke-linecap="round"/>
+  </svg></div>`;
+  $$('[data-pig]').forEach(p => { p.innerHTML = PIG; });
+
+  const jump = pig => {
+    if (!pig) return;
+    pig.classList.remove('jump');
+    void pig.offsetWidth;
+    pig.classList.add('jump');
+  };
+
+  /* ---------- Sonido (Web Audio, sin archivos) ---------- */
+  let muted = false, ctx = null;
+  function audio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ctx = new AC(); } catch (e) { return null; }
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(freq, dur = 0.25, type = 'sine', vol = 0.25, delay = 0, endFreq = 0) {
+    const c = audio(); if (!c || muted) return;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(dur = 0.3, vol = 0.3, freq = 1000) {
+    const c = audio(); if (!c || muted) return;
+    const n = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(1, n, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
+    const g = c.createGain(); g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start();
+  }
+  const sfx = {
+    oink() { tone(330, 0.16, 'sawtooth', 0.12, 0, 190); tone(300, 0.2, 'sawtooth', 0.12, 0.2, 150); },
+    plas() { noise(0.35, 0.25, 900); tone(520, 0.18, 'sine', 0.18, 0, 260); },
+    pop() { noise(0.1, 0.35, 2200); tone(900, 0.12, 'sine', 0.18, 0, 300); },
+    ding() { tone(523, 0.22, 'triangle', 0.22); tone(659, 0.22, 'triangle', 0.22, 0.12); tone(784, 0.4, 'triangle', 0.22, 0.24); },
+    bad() { tone(260, 0.2, 'triangle', 0.15, 0, 200); }
+  };
+
+  /* ---------- Voz en español ---------- */
+  function say(text) {
+    if (muted || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES'; u.rate = 0.9; u.pitch = 1.3; u.volume = 1;
+    speechSynthesis.speak(u);
+  }
+
+  /* ---------- Efecto de partículas ---------- */
+  function burst(parent, x, y, colors, count = 14, dist = 150, round = false) {
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('div');
+      p.className = 'bit';
+      const s = rand(10, 22);
+      p.style.width = p.style.height = s + 'px';
+      p.style.left = (x - s / 2) + 'px';
+      p.style.top = (y - s / 2) + 'px';
+      p.style.background = colors[i % colors.length];
+      if (round) p.style.borderRadius = '50%';
+      parent.appendChild(p);
+      const a = rand(0, Math.PI * 2);
+      const d = dist * rand(0.5, 1.1);
+      const dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+      const rot = rand(-360, 360);
+      p.animate([
+        { transform: 'translate(0, 0) rotate(0deg) scale(.4)', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(${rot / 2}deg) scale(1)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${dx * 1.05}px, ${dy + dist * 0.6}px) rotate(${rot}deg) scale(.9)`, opacity: 0 }
+      ], { duration: rand(800, 1100), easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).onfinish = () => p.remove();
+    }
+  }
+
+  /* ---------- Navegación entre pantallas ---------- */
+  const screens = $$('.screen');
+  const games = {};
+  let active = 'home';
+  function go(id) {
+    if (games[active]) games[active].stop();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    active = id;
+    screens.forEach(s => s.classList.toggle('active', s.id === id));
+    if (games[id]) games[id].start();
+  }
+  $$('[data-go]').forEach(b => b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); audio(); go(b.dataset.go);
+  }));
+  $$('[data-home]').forEach(b => b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); audio(); go('home');
+  }));
+
+  /* ---------- Inicio: sonido y Rosita saluda ---------- */
+  const mute = $('#mute');
+  mute.addEventListener('pointerdown', e => {
+    e.stopPropagation(); audio();
+    muted = !muted;
+    mute.textContent = muted ? '🔇' : '🔊';
+    if (muted && 'speechSynthesis' in window) speechSynthesis.cancel();
+  });
+  const homePig = $('#home-pig');
+  homePig.addEventListener('pointerdown', () => {
+    audio(); jump(homePig); sfx.oink();
+    setTimeout(() => say('¡Hola!'), 250);
+  });
+
+  /* ---------- JUEGO 1: CHARCOS (tocar = salpicar) ---------- */
+  games.charcos = (() => {
+    const root = $('#charcos'), fx = $('#charcos .fx'), pig = $('#charcos .pig');
+    const WORDS = ['¡Plas!', '¡Plas, plas!', '¡Qué divertido!'];
+    const COLORS = ['#81d4fa', '#4fc3f7', '#29b6f6', '#ffffff'];
+    root.addEventListener('pointerdown', e => {
+      audio();
+      const x = e.clientX, y = e.clientY;
+      const size = rand(120, 190);
+      const p = document.createElement('div');
+      p.className = 'puddle';
+      p.style.width = size + 'px';
+      p.style.height = size * 0.45 + 'px';
+      p.style.left = (x - size / 2) + 'px';
+      p.style.top = (y - size * 0.225) + 'px';
+      fx.appendChild(p);
+      p.animate([
+        { transform: 'scale(.2)', opacity: 0, offset: 0 },
+        { transform: 'scale(1)', opacity: 1, offset: 0.15 },
+        { transform: 'scale(1)', opacity: 1, offset: 0.8 },
+        { transform: 'scale(1)', opacity: 0, offset: 1 }
+      ], { duration: 6000, fill: 'forwards' }).onfinish = () => p.remove();
+      burst(fx, x, y, COLORS, 16, 170, true);
+      jump(pig);
+      sfx.plas();
+      say(pick(WORDS));
+    });
+    return {
+      start() {},
+      stop() { fx.innerHTML = ''; }
+    };
+  })();
+
+  /* ---------- JUEGO 2: GLOBOS (tocar = explotar) ---------- */
+  games.globos = (() => {
+    const fx = $('#globos .fx'), layer = $('#balloons'), pig = $('#globos .pig');
+    const COLORS = [
+      { c: '#ef5350', n: '¡Rojo!' }, { c: '#ffca28', n: '¡Amarillo!' }, { c: '#42a5f5', n: '¡Azul!' },
+      { c: '#66bb6a', n: '¡Verde!' }, { c: '#ec407a', n: '¡Rosa!' }, { c: '#ab47bc', n: '¡Morado!' },
+      { c: '#ff7043', n: '¡Naranja!' }
+    ];
+    const MAX = 10;
+    let list = [], running = false, last = 0, spawnIn = 0, raf = 0;
+
+    function spawn(anywhere) {
+      const col = pick(COLORS);
+      const w = rand(84, 120), h = w * 1.2;
+      const el = document.createElement('div');
+      el.className = 'balloon';
+      el.style.width = w + 'px';
+      el.style.height = h + 'px';
+      el.style.setProperty('--c', col.c);
+      layer.appendChild(el);
+      const b = {
+        el, col, w, h,
+        x: rand(0, Math.max(0, innerWidth - w)),
+        y: anywhere ? rand(innerHeight * 0.2, innerHeight) : innerHeight + h,
+        speed: rand(45, 85),
+        phase: rand(0, Math.PI * 2),
+        amp: rand(18, 50),
+        popped: false
+      };
+      el.addEventListener('pointerdown', e => {
+        e.stopPropagation(); audio(); pop(b);
+      });
+      list.push(b);
+    }
+
+    function pop(b) {
+      if (b.popped) return;
+      b.popped = true;
+      const r = b.el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height * 0.4;
+      b.el.remove();
+      list = list.filter(i => i !== b);
+      sfx.pop();
+      burst(fx, x, y, [b.col.c, '#ffffff', b.col.c], 16, 150, true);
+      jump(pig);
+      say(b.col.n);
+    }
+
+    function frame(t) {
+      if (!running) return;
+      const dt = Math.min(0.05, Math.max(0, (t - last) / 1000));
+      last = t;
+      spawnIn -= dt;
+      if (spawnIn <= 0 && list.length < MAX) { spawn(false); spawnIn = rand(0.7, 1.3); }
+      for (const b of list) {
+        b.y -= b.speed * dt;
+        const sway = Math.sin(t / 1000 * 1.3 + b.phase) * b.amp;
+        const x = Math.min(Math.max(b.x + sway, 0), Math.max(0, innerWidth - b.w));
+        b.el.style.transform = `translate(${x}px, ${b.y}px)`;
+      }
+      list = list.filter(b => {
+        if (b.y < -b.h - 20) { b.el.remove(); return false; }
+        return true;
+      });
+      raf = requestAnimationFrame(frame);
+    }
+
+    return {
+      start() {
+        running = true;
+        last = performance.now();
+        spawnIn = 0;
+        for (let i = 0; i < 4; i++) spawn(true);
+        raf = requestAnimationFrame(frame);
+      },
+      stop() {
+        running = false;
+        cancelAnimationFrame(raf);
+        list.forEach(b => b.el.remove());
+        list = [];
+        fx.innerHTML = '';
+      }
+    };
+  })();
+
+  /* ---------- JUEGO 3: FORMAS (encuentra la forma) ---------- */
+  games.formas = (() => {
+    const fx = $('#formas .fx'), pig = $('#formas .pig');
+    const opts = $('#options'), tgtBtn = $('#target');
+    const SHAPES = [
+      { name: 'el círculo', color: '#ef5350', body: '<circle cx="50" cy="50" r="44"/>' },
+      { name: 'el cuadrado', color: '#42a5f5', body: '<rect x="8" y="8" width="84" height="84" rx="12"/>' },
+      { name: 'el triángulo', color: '#ffca28', body: '<path d="M50 6 L96 92 L4 92 Z"/>' },
+      { name: 'la estrella', color: '#ff7043', body: '<polygon points="50,4 61.2,34.6 93.8,35.8 68.1,55.9 77,87.2 50,69 23,87.2 31.9,55.9 6.2,35.8 38.8,34.6"/>' },
+      { name: 'el corazón', color: '#ec407a', body: '<path d="M50 88 C10 60 0 36 20 20 C34 8 47 18 50 28 C53 18 66 8 80 20 C100 36 90 60 50 88 Z"/>' }
+    ];
+    const PRAISE = ['¡Muy bien!', '¡Qué bien!', '¡Bravo!'];
+    const svgOf = s => `<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="${s.color}">${s.body}</g></svg>`;
+    let target = null, locked = false, timers = [];
+
+    function ask() { if (target) say('Toca ' + target.name); }
+
+    function newRound() {
+      locked = false;
+      const prev = target;
+      target = pick(SHAPES.filter(s => s !== prev));
+      const others = shuffle(SHAPES.filter(s => s !== target)).slice(0, 2);
+      tgtBtn.innerHTML = svgOf(target);
+      tgtBtn.classList.remove('ok');
+      opts.innerHTML = '';
+      shuffle([target, ...others]).forEach(s => {
+        const b = document.createElement('button');
+        b.className = 'opt';
+        b.innerHTML = svgOf(s);
+        b.addEventListener('pointerdown', e => {
+          e.stopPropagation(); audio(); answer(s, b);
+        });
+        opts.appendChild(b);
+      });
+      setTimeout(ask, 300);
+    }
+
+    function answer(s, btn) {
+      if (locked) return;
+      if (s === target) {
+        locked = true;
+        btn.classList.add('ok');
+        tgtBtn.classList.add('ok');
+        const r = btn.getBoundingClientRect();
+        burst(fx, r.left + r.width / 2, r.top + r.height / 2, ['#ffca28', '#ef5350', '#42a5f5', '#66bb6a', '#ec407a'], 28, 260);
+        sfx.ding();
+        jump(pig);
+        say(pick(PRAISE));
+        timers.push(setTimeout(newRound, 2200));
+      } else {
+        btn.classList.remove('shake');
+        void btn.offsetWidth;
+        btn.classList.add('shake');
+        sfx.bad();
+        say('Inténtalo otra vez');
+      }
+    }
+
+    $('#target').addEventListener('pointerdown', e => {
+      e.stopPropagation(); audio(); ask();
+    });
+
+    return {
+      start() { target = null; newRound(); },
+      stop() {
+        timers.forEach(clearTimeout);
+        timers = [];
+        locked = false;
+        opts.innerHTML = '';
+        fx.innerHTML = '';
+      }
+    };
+  })();
+
+  /* Evita zoom, menú contextual y desplazamiento accidental */
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+})();
+</script>
+</body>
+</html>
