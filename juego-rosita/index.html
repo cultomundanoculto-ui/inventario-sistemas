@@ -90,6 +90,51 @@
     60% { transform: translateX(-8px); }
     80% { transform: translateX(6px); }
   }
+  [hidden] { display: none !important; }
+
+  /* ---------- Selector de edad ---------- */
+  .ages { position: relative; z-index: 3; display: flex; gap: 2.5vmin; margin-top: 1vmin; }
+  .age-tab { padding: 1.4vmin 5vmin; border-radius: 40px; background: #fff; color: var(--ink); font-weight: 700; font-size: clamp(16px, 3.8vmin, 24px); box-shadow: 0 5px 0 #c9b6d6; }
+  .age-tab:active { transform: translateY(3px); }
+  .age-tab.on { background: #ff4f8b; color: #fff; box-shadow: 0 5px 0 #c2185b; }
+
+  /* ---------- Rosita en esquina (juegos de 4 años) ---------- */
+  .corner-pig { position: absolute; top: 2vmin; right: 2vmin; width: clamp(70px, 16vmin, 130px); z-index: 3; }
+
+  /* ---------- Juego 4: Contar ---------- */
+  .contar-wrap { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 3vh; margin-top: 6vh; }
+  .q { font-size: clamp(24px, 6vmin, 44px); font-weight: 800; color: var(--ink); }
+  .pile-card { background: #fff; border-radius: 40px; padding: 4vmin; min-width: min(70vw, 340px); min-height: clamp(170px, 36vmin, 300px); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #cfe9ff, 0 16px 24px rgba(0,0,0,.1); }
+  .pile { display: grid; gap: 2.5vmin; justify-items: center; align-items: center; }
+  .thing { font-size: clamp(34px, 9vmin, 64px); line-height: 1; display: inline-block; }
+  .thing.wiggle { animation: wiggle .5s ease-in-out; }
+  @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) scale(1.1); } 75% { transform: rotate(12deg) scale(1.1); } }
+  .num-row { position: relative; z-index: 3; display: flex; gap: 3vmin; }
+  .num { width: clamp(78px, 20vmin, 140px); aspect-ratio: 1; border-radius: 34px; background: #fff; font-size: clamp(40px, 11vmin, 76px); font-weight: 800; color: var(--ink); box-shadow: 0 8px 0 #d9e4ea, 0 12px 16px rgba(0,0,0,.1); }
+  .num:active { transform: translateY(5px); box-shadow: 0 3px 0 #d9e4ea; }
+  .num.ok { animation: pop-ok .6s ease-out; background: #e8f9e6; }
+  .num.shake { animation: shake .5s ease-in-out; }
+
+  /* ---------- Juego 5: Parejas ---------- */
+  .grid4 { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.4vmin; width: min(86vw, 170vh); }
+  .card { perspective: 700px; width: 100%; aspect-ratio: 1; background: none; }
+  .card .inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .45s ease; }
+  .card.open .inner, .card.done .inner { transform: rotateY(180deg); }
+  .card .face { position: absolute; inset: 0; border-radius: 26px; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 7px 0 rgba(0,0,0,.12); }
+  .card .back { background: linear-gradient(#ffb3c9, #ff4f8b); color: #fff; font-size: clamp(26px, 7vmin, 52px); }
+  .card .front { background: #fff; transform: rotateY(180deg); font-size: clamp(30px, 9vmin, 64px); }
+  .card.done .front { background: #e8f9e6; }
+
+  /* ---------- Juego 6: Encaja ---------- */
+  .encaja-wrap { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 8vh; }
+  .holes, .pieces { display: flex; gap: 4vmin; justify-content: center; }
+  .hole, .piece { width: clamp(96px, 26vmin, 190px); aspect-ratio: 1; padding: 3vmin; border-radius: 32px; }
+  .hole svg, .piece svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .hole .outline { fill: var(--c); fill-opacity: .22; stroke: var(--c); stroke-width: 4; stroke-dasharray: 8 6; }
+  .hole.filled .outline { fill-opacity: 1; stroke-dasharray: none; }
+  .piece { position: relative; background: #fff; box-shadow: 0 8px 0 rgba(0,0,0,.12), 0 12px 18px rgba(0,0,0,.12); touch-action: none; cursor: grab; transition: transform .25s ease; }
+  .piece .shape { fill: var(--c); }
+  .piece.drag { transition: none; z-index: 50; box-shadow: 0 16px 26px rgba(0,0,0,.25); }
 </style>
 </head>
 <body>
@@ -101,11 +146,20 @@
     <div class="cloud c2"></div>
     <button id="mute" class="round-btn" aria-label="Sonido">🔊</button>
     <h1 class="title">Rosita</h1>
+    <div class="ages">
+      <button class="age-tab on" data-age="2">2 años</button>
+      <button class="age-tab" data-age="4">4 años</button>
+    </div>
     <div class="spot static"><div class="pig" id="home-pig" data-pig></div></div>
-    <nav class="menu">
+    <nav class="menu" id="menu2">
       <button class="big" data-go="charcos" style="--c:#4fc3f7"><span class="ico">💦</span><span class="lbl">Charcos</span></button>
       <button class="big" data-go="globos" style="--c:#ff7a8a"><span class="ico">🎈</span><span class="lbl">Globos</span></button>
       <button class="big" data-go="formas" style="--c:#ffc83d"><span class="ico">⭐</span><span class="lbl">Formas</span></button>
+    </nav>
+    <nav class="menu" id="menu4" hidden>
+      <button class="big" data-go="contar" style="--c:#7cc8ff"><span class="ico">🔢</span><span class="lbl">Contar</span></button>
+      <button class="big" data-go="parejas" style="--c:#ff9e6b"><span class="ico">🐶</span><span class="lbl">Parejas</span></button>
+      <button class="big" data-go="encaja" style="--c:#a78bfa"><span class="ico">🧩</span><span class="lbl">Encaja</span></button>
     </nav>
   </section>
 
@@ -135,6 +189,40 @@
       <button class="target" id="target" aria-label="Escuchar otra vez"></button>
     </div>
     <div class="formas-options" id="options"></div>
+    <button class="round-btn home-btn" data-home aria-label="Inicio">🏠</button>
+  </section>
+
+  <!-- JUEGO 4: CONTAR (4 años) -->
+  <section id="contar" class="screen">
+    <div class="sky"></div>
+    <div class="fx"></div>
+    <div class="corner-pig"><div class="pig" data-pig></div></div>
+    <div class="contar-wrap">
+      <p class="q">¿Cuántos hay?</p>
+      <div class="pile-card"><div class="pile" id="contar-pile"></div></div>
+      <div class="num-row" id="contar-opts"></div>
+    </div>
+    <button class="round-btn home-btn" data-home aria-label="Inicio">🏠</button>
+  </section>
+
+  <!-- JUEGO 5: PAREJAS (4 años) -->
+  <section id="parejas" class="screen">
+    <div class="sky"></div>
+    <div class="fx"></div>
+    <div class="corner-pig"><div class="pig" data-pig></div></div>
+    <div class="grid4" id="parejas-grid"></div>
+    <button class="round-btn home-btn" data-home aria-label="Inicio">🏠</button>
+  </section>
+
+  <!-- JUEGO 6: ENCAJA (4 años) -->
+  <section id="encaja" class="screen">
+    <div class="sky plain"></div>
+    <div class="fx"></div>
+    <div class="corner-pig"><div class="pig" data-pig></div></div>
+    <div class="encaja-wrap">
+      <div class="holes" id="holes"></div>
+      <div class="pieces" id="pieces"></div>
+    </div>
     <button class="round-btn home-btn" data-home aria-label="Inicio">🏠</button>
   </section>
 
@@ -516,6 +604,249 @@
         locked = false;
         opts.innerHTML = '';
         fx.innerHTML = '';
+      }
+    };
+  })();
+
+  /* ---------- Selector de edad (2 / 4 años) ---------- */
+  function setAge(a) {
+    $$('[data-age]').forEach(b => b.classList.toggle('on', b.dataset.age === a));
+    $('#menu2').hidden = a !== '2';
+    $('#menu4').hidden = a !== '4';
+  }
+  $$('[data-age]').forEach(b => b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); audio(); setAge(b.dataset.age);
+  }));
+
+  /* ---------- JUEGO 4: CONTAR (cuenta y elige el número) ---------- */
+  games.contar = (() => {
+    const fx = $('#contar .fx'), pig = $('#contar .pig');
+    const pile = $('#contar-pile'), opts = $('#contar-opts');
+    const ITEMS = ['🍎', '⭐', '🍓', '🌸', '🐟'];
+    const WORDS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis'];
+    let answer = 0, locked = false, timers = [];
+
+    function newRound() {
+      locked = false;
+      const item = pick(ITEMS);
+      answer = 1 + Math.floor(Math.random() * 6);
+      pile.innerHTML = '';
+      pile.style.gridTemplateColumns = `repeat(${Math.min(answer, 3)}, auto)`;
+      for (let i = 0; i < answer; i++) {
+        const s = document.createElement('span');
+        s.className = 'thing';
+        s.textContent = item;
+        s.addEventListener('pointerdown', e => {
+          e.stopPropagation(); audio();
+          s.classList.remove('wiggle'); void s.offsetWidth; s.classList.add('wiggle');
+          tone(600 + i * 80, 0.12, 'sine', 0.15);
+        });
+        pile.appendChild(s);
+      }
+      opts.innerHTML = '';
+      const wrong = shuffle([1, 2, 3, 4, 5, 6].filter(n => n !== answer)).slice(0, 2);
+      shuffle([answer, ...wrong]).forEach(n => {
+        const b = document.createElement('button');
+        b.className = 'num';
+        b.textContent = n;
+        b.addEventListener('pointerdown', e => {
+          e.stopPropagation(); audio(); choose(n, b);
+        });
+        opts.appendChild(b);
+      });
+      timers.push(setTimeout(() => say('¿Cuántos hay?'), 300));
+    }
+
+    function choose(n, btn) {
+      if (locked) return;
+      if (n === answer) {
+        locked = true;
+        btn.classList.add('ok');
+        const r = btn.getBoundingClientRect();
+        burst(fx, r.left + r.width / 2, r.top + r.height / 2, ['#ffca28', '#ef5350', '#42a5f5', '#66bb6a', '#ec407a'], 28, 260);
+        sfx.ding(); jump(pig);
+        say(`¡Muy bien! ${answer === 1 ? 'Es' : 'Son'} ${WORDS[n]}`);
+        timers.push(setTimeout(newRound, 2400));
+      } else {
+        btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake');
+        sfx.bad();
+        say('Vuelve a contar');
+      }
+    }
+
+    return {
+      start() { newRound(); },
+      stop() {
+        timers.forEach(clearTimeout); timers = []; locked = false;
+        pile.innerHTML = ''; opts.innerHTML = ''; fx.innerHTML = '';
+      }
+    };
+  })();
+
+  /* ---------- JUEGO 5: PAREJAS (memoria) ---------- */
+  games.parejas = (() => {
+    const grid = $('#parejas-grid'), fx = $('#parejas .fx'), pig = $('#parejas .pig');
+    const EMOJI = ['🐶', '🐱', '🐸', '🐵', '🐰', '🦊'];
+    const NAME = { '🐶': '¡Perrito!', '🐱': '¡Gatito!', '🐸': '¡Ranita!', '🐵': '¡Monito!', '🐰': '¡Conejito!', '🦊': '¡Zorrito!' };
+    let first = null, lock = false, found = 0, total = 0, timers = [];
+
+    function newRound() {
+      grid.innerHTML = '';
+      first = null; lock = false; found = 0;
+      const chosen = shuffle(EMOJI).slice(0, 4);
+      total = chosen.length;
+      shuffle([...chosen, ...chosen]).forEach(em => {
+        const c = document.createElement('button');
+        c.className = 'card';
+        c.dataset.e = em;
+        c.innerHTML = `<span class="inner"><span class="face back">⭐</span><span class="face front">${em}</span></span>`;
+        c.addEventListener('pointerdown', e => { e.stopPropagation(); audio(); flip(c); });
+        grid.appendChild(c);
+      });
+    }
+
+    function flip(c) {
+      if (lock || c.classList.contains('open') || c.classList.contains('done')) return;
+      c.classList.add('open');
+      tone(620, 0.1, 'sine', 0.15);
+      if (!first) { first = c; return; }
+      const a = first;
+      first = null;
+      if (a.dataset.e === c.dataset.e) {
+        a.classList.remove('open'); a.classList.add('done');
+        c.classList.add('done');
+        found++;
+        const r = c.getBoundingClientRect();
+        burst(fx, r.left + r.width / 2, r.top + r.height / 2, ['#ffca28', '#ef5350', '#42a5f5', '#66bb6a', '#ec407a'], 24, 220);
+        sfx.ding(); jump(pig);
+        if (found === total) {
+          say('¡Lo has conseguido!');
+          timers.push(setTimeout(newRound, 2600));
+        } else {
+          say(NAME[c.dataset.e]);
+        }
+      } else {
+        lock = true;
+        sfx.bad();
+        timers.push(setTimeout(() => {
+          a.classList.remove('open'); c.classList.remove('open'); lock = false;
+        }, 900));
+      }
+    }
+
+    return {
+      start() { newRound(); },
+      stop() {
+        timers.forEach(clearTimeout); timers = []; lock = false; first = null;
+        grid.innerHTML = ''; fx.innerHTML = '';
+      }
+    };
+  })();
+
+  /* ---------- JUEGO 6: ENCAJA (arrastra cada forma a su hueco) ---------- */
+  games.encaja = (() => {
+    const fx = $('#encaja .fx'), pig = $('#encaja .pig');
+    const holesEl = $('#holes'), piecesEl = $('#pieces');
+    const DEFS = [
+      { id: 'circulo', color: '#ef5350', body: '<circle cx="50" cy="50" r="44"/>' },
+      { id: 'cuadrado', color: '#42a5f5', body: '<rect x="8" y="8" width="84" height="84" rx="12"/>' },
+      { id: 'triangulo', color: '#ffca28', body: '<path d="M50 6 L96 92 L4 92 Z"/>' },
+      { id: 'estrella', color: '#ff7043', body: '<polygon points="50,4 61.2,34.6 93.8,35.8 68.1,55.9 77,87.2 50,69 23,87.2 31.9,55.9 6.2,35.8 38.8,34.6"/>' },
+      { id: 'corazon', color: '#ec407a', body: '<path d="M50 88 C10 60 0 36 20 20 C34 8 47 18 50 28 C53 18 66 8 80 20 C100 36 90 60 50 88 Z"/>' }
+    ];
+    const PRAISE = ['¡Muy bien!', '¡Qué bien!', '¡Bravo!'];
+    let holes = [], left = 0, timers = [];
+
+    function newRound() {
+      holesEl.innerHTML = ''; piecesEl.innerHTML = '';
+      holes = [];
+      const chosen = shuffle(DEFS).slice(0, 3);
+      left = chosen.length;
+      chosen.forEach(d => {
+        const h = document.createElement('div');
+        h.className = 'hole';
+        h.style.setProperty('--c', d.color);
+        h.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="outline">${d.body}</g></svg>`;
+        holesEl.appendChild(h);
+        holes.push({ el: h, id: d.id, filled: false });
+      });
+      shuffle(chosen).forEach(d => {
+        const p = document.createElement('div');
+        p.className = 'piece';
+        p.style.setProperty('--c', d.color);
+        p.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="shape">${d.body}</g></svg>`;
+        piecesEl.appendChild(p);
+        const piece = { el: p, id: d.id, color: d.color, done: false };
+        p.addEventListener('pointerdown', e => startDrag(e, piece));
+      });
+      timers.push(setTimeout(() => say('Arrastra cada forma a su sitio'), 300));
+    }
+
+    function holeAt(x, y) {
+      let best = null, bestD = Infinity;
+      for (const h of holes) {
+        if (h.filled) continue;
+        const r = h.el.getBoundingClientRect();
+        const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+        if (d < r.width * 0.6 && d < bestD) { best = h; bestD = d; }
+      }
+      return best;
+    }
+
+    function startDrag(e, piece) {
+      if (piece.done) return;
+      audio();
+      const el = piece.el;
+      const sx = e.clientX, sy = e.clientY;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('drag');
+      const move = ev => {
+        el.style.transform = `translate(${ev.clientX - sx}px, ${ev.clientY - sy}px) scale(1.08)`;
+      };
+      const end = () => {
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', end);
+        el.removeEventListener('pointercancel', end);
+        el.classList.remove('drag');
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const hole = holeAt(cx, cy);
+        if (hole && hole.id === piece.id) {
+          place(piece, hole, cx, cy);
+        } else {
+          el.style.transform = ''; // vuelve a su sitio
+          if (hole) say('Inténtalo otra vez');
+        }
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+    }
+
+    function place(piece, hole, cx, cy) {
+      piece.done = true;
+      hole.filled = true;
+      left--;
+      hole.el.classList.add('filled');
+      piece.el.style.transform = '';
+      piece.el.style.visibility = 'hidden';
+      burst(fx, cx, cy, [piece.color, '#ffffff', '#ffca28'], 22, 220, true);
+      sfx.ding();
+      jump(pig);
+      if (left === 0) {
+        say('¡Lo has conseguido!');
+        timers.push(setTimeout(newRound, 2800));
+      } else {
+        say(pick(PRAISE));
+      }
+    }
+
+    return {
+      start() { newRound(); },
+      stop() {
+        timers.forEach(clearTimeout); timers = [];
+        holesEl.innerHTML = ''; piecesEl.innerHTML = ''; fx.innerHTML = '';
+        holes = [];
       }
     };
   })();
