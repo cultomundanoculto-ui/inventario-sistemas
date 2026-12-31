@@ -206,11 +206,23 @@
     return f;
   }
 
-  function agregar() {
+  // Avisos antes de agregar una fila nueva: no bloquean, el operador confirma.
+  async function avisosCaptura(f, d) {
+    const avisos = [];
+    const igual = d.filas.findIndex((x) => CAMPOS.every((c) => norm(x[c]) === norm(f[c])));
+    if (igual >= 0) avisos.push(`Ya existe una fila igual (#${igual + 1}): ${f.especie} · ${f.envase} · ${f.ubicacion}.`);
+    const sug = pesoSugerido(f.envase, f.especie);
+    if (sug > 0 && Math.abs(f.peso - sug) / sug > 0.15) avisos.push(`El peso promedio (${fmt(f.peso, 2)} kg) se aleja más de 15 % del habitual para este envase (${fmt(sug, 2)} kg).`);
+    if (!avisos.length) return true;
+    return confirmar("Revise antes de agregar", avisos.map((a) => "• " + esc(a)).join("<br>") + "<br><br>¿Agregar la fila de todos modos?", "Agregar igual", "orange");
+  }
+
+  async function agregar() {
     const f = leerForm();
     if (typeof f === "string") { setMsg($("#f-msg"), f); return; }
     const s = sesion(); if (!s) { entrar(); return; }
     const d = store.get(K.draft);
+    if (!editId && !(await avisosCaptura(f, d))) return;
     if (editId) {
       const i = d.filas.findIndex((x) => x.id === editId);
       if (i >= 0) d.filas[i] = Object.assign(d.filas[i], f, { editado: new Date().toISOString(), editadoPor: s.rut });
@@ -560,12 +572,167 @@
     toast("Plantilla guardada en " + (r.ruta || "Descargas"), 3500);
   }
 
+  // ---------- Panel de stock ----------
+  // Stock = suma de kilos del ÚLTIMO conteo de cada ubicación (el inventario cerrado más reciente que la contó).
+  // Umbrales ajustables: días sin conteo y variación entre dos conteos consecutivos de una misma ubicación.
+  const PN_UMBRAL = { diasAviso: 7, diasCritico: 14, varAviso: 0.3, varCritico: 0.5 };
+  const PN_ICONO = { critical: "✖", warning: "▲", good: "✔", info: "ℹ" };
+  const PN_ETIQ = { critical: "CRÍTICO", warning: "AVISO", good: "OK", info: "INFO" };
+  const PN_RANGO = { critical: 3, warning: 2, info: 1, good: 0 };
+  let tipEl = null;
+
+  function diasEntre(desde, hasta) {
+    if (!desde || !hasta) return null;
+    const [y1, m1, d1] = String(desde).slice(0, 10).split("-").map(Number);
+    const [y2, m2, d2] = String(hasta).slice(0, 10).split("-").map(Number);
+    return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+  }
+  function peorEstado(lista) {
+    return lista.reduce((p, a) => (!p || PN_RANGO[a.s] > PN_RANGO[p] ? a.s : p), null);
+  }
+
+  function panelDatos() {
+    const base = store.get(K.base, []).slice()
+      .sort((a, b) => String(a.fechaProceso).localeCompare(String(b.fechaProceso)) || String(a.fin).localeCompare(String(b.fin)));
+    // Por ubicación: lista de conteos en orden cronológico
+    const porUbic = new Map();
+    base.forEach((inv) => {
+      const cortes = new Map();
+      inv.filas.forEach((f) => {
+        const u = up(f.ubicacion); if (!u) return;
+        if (!cortes.has(u)) cortes.set(u, { kg: 0, cant: 0, filas: 0, esp: new Map() });
+        const c = cortes.get(u), e = up(f.especie);
+        c.kg += f.kilos; c.cant += f.cantidad; c.filas++;
+        c.esp.set(e, (c.esp.get(e) || 0) + f.kilos);
+      });
+      cortes.forEach((c, u) => {
+        if (!porUbic.has(u)) porUbic.set(u, []);
+        porUbic.get(u).push(Object.assign({ fecha: inv.fechaProceso, operador: inv.operador }, c));
+      });
+    });
+
+    const hoy = hoyISO();
+    const resumen = [...porUbic.entries()].map(([u, h]) => {
+      const ult = h[h.length - 1], ant = h.length > 1 ? h[h.length - 2] : null;
+      const dias = diasEntre(ult.fecha, hoy);
+      const variacion = ant && ant.kg > 0 ? (ult.kg - ant.kg) / ant.kg : null;
+      const alertas = [];
+      if (dias !== null && dias >= PN_UMBRAL.diasCritico) alertas.push({ s: "critical", t: `${u}: sin conteo hace ${dias} días` });
+      else if (dias !== null && dias >= PN_UMBRAL.diasAviso) alertas.push({ s: "warning", t: `${u}: sin conteo hace ${dias} días` });
+      if (variacion !== null) {
+        const v = Math.abs(variacion);
+        const s = v >= PN_UMBRAL.varCritico ? "critical" : v >= PN_UMBRAL.varAviso ? "warning" : null;
+        if (s) alertas.push({ s, t: `${u}: ${variacion < 0 ? "bajó" : "subió"} ${fmt(v * 100, 0)} % respecto del conteo anterior` });
+      }
+      return { u, kg: ult.kg, fecha: ult.fecha, dias, variacion, esp: ult.esp, alertas, peor: peorEstado(alertas) };
+    }).sort((a, b) => b.kg - a.kg);
+
+    const especies = new Map();
+    resumen.forEach((r) => r.esp.forEach((kg, e) => especies.set(e, (especies.get(e) || 0) + kg)));
+    const totalKg = resumen.reduce((a, r) => a + r.kg, 0);
+    const evol = base.slice(-8).map((inv) => ({
+      fecha: inv.fechaProceso, operador: inv.operador, filas: inv.filas.length,
+      kg: inv.filas.reduce((a, f) => a + f.kilos, 0)
+    }));
+
+    const alertas = resumen.flatMap((r) => r.alertas);
+    const enCurso = store.get(K.draft, { filas: [] }).filas.length;
+    if (enCurso) alertas.push({ s: "info", t: `Inventario en curso: ${enCurso} ${enCurso === 1 ? "fila" : "filas"} sin cerrar. No se incluyen en este panel.` });
+    if (!alertas.some((a) => a.s === "critical" || a.s === "warning")) alertas.unshift({ s: "good", t: "Sin alertas: todas las ubicaciones tienen conteo reciente y sin variaciones fuertes." });
+    alertas.sort((a, b) => PN_RANGO[b.s] - PN_RANGO[a.s]);
+
+    return {
+      base, resumen, totalKg, evol, alertas,
+      especies: [...especies.entries()].sort((a, b) => b[1] - a[1]),
+      totalUb: Math.max(catalogo("ubicacion").length, resumen.length)
+    };
+  }
+
+  function tipMostrar(el) {
+    if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "pn-tip hidden"; document.body.appendChild(tipEl); }
+    tipEl.textContent = el.dataset.tip || "";
+    tipEl.classList.remove("hidden");
+    const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    const x = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+    let y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
+    tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
+  }
+  function tipOcultar() { if (tipEl) tipEl.classList.add("hidden"); }
+
+  function pintarPanel() {
+    const d = panelDatos();
+    const cuerpo = $("#pn-body");
+    tipOcultar();
+    if (!d.base.length) {
+      cuerpo.innerHTML = `<div class="card"><div class="card-h"><span class="dot b"></span>PANEL DE STOCK</div>
+        <div class="empty">Aún no hay inventarios cerrados. Termine un inventario en <b>Registro</b> y el stock aparecerá aquí.</div></div>`;
+      return;
+    }
+    const pct = (v, max) => (max > 0 ? Math.min(100, (v / max) * 100) : 0);
+    const maxUb = Math.max(0, ...d.resumen.map((r) => r.kg));
+    const maxEsp = Math.max(0, ...d.especies.map(([, kg]) => kg));
+    const maxEvol = Math.max(0, ...d.evol.map((x) => x.kg));
+    const ultimo = isoToCL(d.base[d.base.length - 1].fechaProceso).slice(0, 5);
+
+    const alertasHTML = d.alertas.map((a) =>
+      `<li class="pn-al ${a.s}"><span class="ic" aria-hidden="true">${PN_ICONO[a.s]}</span><span class="lb">${PN_ETIQ[a.s]}</span><span>${esc(a.t)}</span></li>`).join("");
+
+    const tarjetas = d.resumen.map((r) => {
+      const varTxt = r.variacion === null ? "" : ` · ${r.variacion < 0 ? "▼" : "▲"} ${fmt(Math.abs(r.variacion) * 100, 0)} %`;
+      const sello = r.peor ? `<div class="pn-ub-s ${r.peor}"><span aria-hidden="true">${PN_ICONO[r.peor]}</span>${PN_ETIQ[r.peor]}</div>` : "";
+      return `<div class="pn-ub ${r.peor || ""}">
+        <div class="pn-ub-h">${esc(r.u)}</div>
+        <div class="pn-ub-v">${fmt(r.kg, 0)} <small>kg</small></div>
+        <div class="pn-meter"><i style="width:${pct(r.kg, maxUb).toFixed(1)}%"></i></div>
+        <div class="pn-ub-f">Conteo ${esc(isoToCL(r.fecha))}${varTxt}</div>
+        ${sello}
+      </div>`;
+    }).join("");
+
+    const barras = d.especies.map(([e, kg]) => `<div class="pn-bar" tabindex="0" data-tip="${esc(e)}\n${fmt(kg, 1)} kg · ${fmt(pct(kg, d.totalKg), 1)} % del total">
+        <span class="pn-bar-l">${esc(e)}</span>
+        <span class="pn-bar-t"><i style="width:${pct(kg, maxEsp).toFixed(1)}%"></i></span>
+        <span class="pn-bar-v">${fmt(kg, 0)}</span>
+      </div>`).join("");
+
+    const columnas = d.evol.map((x) => {
+      const alto = Math.max(2, Math.round((pct(x.kg, maxEvol) / 100) * 130));
+      const t = x.kg / 1000;
+      const tn = t >= 100 ? fmt(t, 0) : t.toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const filasTxt = `${x.filas} ${x.filas === 1 ? "fila" : "filas"}`;
+      return `<div class="pn-col" tabindex="0" data-tip="${esc(isoToCL(x.fecha))}\n${fmt(x.kg, 1)} kg · ${filasTxt}\n${esc(x.operador)}">
+        <span class="pn-col-v">${tn}</span>
+        <i class="pn-col-b" style="height:${alto}px"></i>
+        <span class="pn-col-l">${esc(isoToCL(x.fecha).slice(0, 5))}</span>
+      </div>`;
+    }).join("");
+
+    cuerpo.innerHTML = `
+      <div class="card">
+        <div class="card-h"><span class="dot o"></span>STOCK AL ÚLTIMO CONTEO</div>
+        <div class="pn-big">${fmt(d.totalKg, 0)}<small>kg</small></div>
+        <p class="note">Suma del último conteo de cada ubicación.</p>
+        <div class="statbar">
+          <div class="stat pn-stat"><span class="mono">${d.resumen.length} / ${d.totalUb}</span><small>ubicaciones</small></div>
+          <div class="stat pn-stat"><span class="mono">${d.base.length}</span><small>inventarios</small></div>
+          <div class="stat pn-stat"><span class="mono">${esc(ultimo)}</span><small>último cierre</small></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-h"><span class="dot b"></span>ALERTAS</div><ul class="pn-alerts">${alertasHTML}</ul></div>
+      <div class="card"><div class="card-h"><span class="dot b"></span>POR UBICACIÓN · ÚLTIMO CONTEO</div><div class="pn-grid">${tarjetas}</div></div>
+      <div class="card"><div class="card-h"><span class="dot o"></span>KILOS POR ESPECIE</div><div class="pn-bars">${barras}</div></div>
+      <div class="card"><div class="card-h"><span class="dot b"></span>ÚLTIMOS 8 INVENTARIOS · KILOS (t)</div><div class="pn-cols">${columnas}</div></div>
+      <div class="pn-spacer"></div>`;
+  }
+
   // ---------- Navegación ----------
   function tab(id) {
     $$(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === id));
     $$(".tab").forEach((t) => t.classList.toggle("hidden", t.id !== id));
     if (id === "t-res") pintarPivot();
     if (id === "t-hist") pintarHist();
+    if (id === "t-pan") pintarPanel();
+    tipOcultar();
     window.scrollTo(0, 0);
   }
 
@@ -601,6 +768,17 @@
     $("#rows").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.edit) editar(b.dataset.edit); if (b.dataset.del) borrar(b.dataset.del); });
     $("#b-finish").onclick = terminar;
 
+    // Panel: botón "＋ Registrar" y tooltips (con mouse al pasar; con toque al pulsar; con teclado al enfocar)
+    $("#pn-fab").onclick = () => tab("t-reg");
+    const panel = $("#t-pan");
+    panel.addEventListener("pointerover", (e) => { const el = e.target.closest("[data-tip]"); if (el && e.pointerType !== "touch") tipMostrar(el); });
+    panel.addEventListener("pointerout", (e) => { const el = e.target.closest("[data-tip]"); if (el && !el.contains(e.relatedTarget)) tipOcultar(); });
+    panel.addEventListener("click", (e) => { const el = e.target.closest("[data-tip]"); if (el) tipMostrar(el); });
+    panel.addEventListener("focusin", (e) => { const el = e.target.closest("[data-tip]"); if (el) tipMostrar(el); });
+    panel.addEventListener("focusout", tipOcultar);
+    document.addEventListener("pointerdown", (e) => { if (!(e.target.closest && e.target.closest("[data-tip]"))) tipOcultar(); });
+    window.addEventListener("scroll", tipOcultar, { passive: true });
+
     $("#hb-export").onclick = () => {
       const base = store.get(K.base, []); if (!base.length) { toast("La base está vacía."); return; }
       const n = `Base_Acumulada_Inventario_${isoToCL(hoyISO())}.xlsx`;
@@ -629,6 +807,6 @@
   };
 
   // Exponer utilidades para pruebas
-  window.__inv = { rutValido, rutFmt, evalCantidad, pivot, pesoSugerido };
+  window.__inv = { rutValido, rutFmt, evalCantidad, pivot, pesoSugerido, panelDatos };
   document.addEventListener("DOMContentLoaded", init);
 })();
