@@ -38,7 +38,7 @@
       </div>
 
       <button id="l-admin" class="btn ghost small">⚙ Administración</button>
-      <div class="ver mono">v1.0 · datos guardados en el equipo</div>
+      <div class="ver mono">v1.2 · datos guardados en el equipo</div>
     </div>
   </section>
 
@@ -57,6 +57,7 @@
 
     <nav class="tabs">
       <button data-tab="t-reg" class="on">Registro</button>
+      <button data-tab="t-pan">Panel</button>
       <button data-tab="t-res">Resumen</button>
       <button data-tab="t-hist">Historial</button>
     </nav>
@@ -99,6 +100,12 @@
       <div class="dock">
         <button id="b-finish" class="btn orange block">✔ TERMINAR Y GUARDAR</button>
       </div>
+    </div>
+
+    <!-- Panel de stock -->
+    <div id="t-pan" class="tab hidden">
+      <div id="pn-body"></div>
+      <button id="pn-fab" class="btn primary fab" type="button">＋ Registrar</button>
     </div>
 
     <!-- Resumen (Tabla dinámica) -->

@@ -1,4 +1,4 @@
-const CACHE = "inventario-v1.1-web";
+const CACHE = "inventario-v1.2-web";
 const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./catalogos.js",
   "./lib/xlsx.bundle.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", (e) => {
