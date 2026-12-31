@@ -206,11 +206,23 @@
     return f;
   }
 
-  function agregar() {
+  // Avisos antes de agregar una fila nueva: no bloquean, el operador confirma.
+  async function avisosCaptura(f, d) {
+    const avisos = [];
+    const igual = d.filas.findIndex((x) => CAMPOS.every((c) => norm(x[c]) === norm(f[c])));
+    if (igual >= 0) avisos.push(`Ya existe una fila igual (#${igual + 1}): ${f.especie} · ${f.envase} · ${f.ubicacion}.`);
+    const sug = pesoSugerido(f.envase, f.especie);
+    if (sug > 0 && Math.abs(f.peso - sug) / sug > 0.15) avisos.push(`El peso promedio (${fmt(f.peso, 2)} kg) se aleja más de 15 % del habitual para este envase (${fmt(sug, 2)} kg).`);
+    if (!avisos.length) return true;
+    return confirmar("Revise antes de agregar", avisos.map((a) => "• " + esc(a)).join("<br>") + "<br><br>¿Agregar la fila de todos modos?", "Agregar igual", "orange");
+  }
+
+  async function agregar() {
     const f = leerForm();
     if (typeof f === "string") { setMsg($("#f-msg"), f); return; }
     const s = sesion(); if (!s) { entrar(); return; }
     const d = store.get(K.draft);
+    if (!editId && !(await avisosCaptura(f, d))) return;
     if (editId) {
       const i = d.filas.findIndex((x) => x.id === editId);
       if (i >= 0) d.filas[i] = Object.assign(d.filas[i], f, { editado: new Date().toISOString(), editadoPor: s.rut });
